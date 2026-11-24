@@ -1,0 +1,20 @@
+# Vaults contain the original values. Never commit them.
+vault.json
+*.vault.json
+*.vault
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.env
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
