@@ -186,6 +186,40 @@ class KeyedMode(unittest.TestCase):
         with self.assertRaises(ValueError):
             Vault(key="")
 
+    def test_literal_keyed_placeholder_in_input_is_left_alone(self):
+        # 0.1.1 regression: keyed allocation ignored reserved placeholders, so
+        # the literal text and the value got the same placeholder.
+        value = "jane@example.com"
+        ph = mask(value, vault=Vault(key=KEY)).text
+        ident = ph[len("[EMAIL_"):-1]
+        for literal in (ph, f"[email {ident.upper()}]", f"[EMAIL-{ident}]"):
+            with self.subTest(literal=literal):
+                original = f"template {literal}; real {value}"
+                m = mask(original, vault=Vault(key=KEY))
+                new = m.findings[0].placeholder
+                self.assertNotEqual(new, ph)
+                self.assertTrue(new.startswith(ph[:-1]))      # a longer digest prefix
+                self.assertEqual(m.text, f"template {literal}; real {new}")
+                self.assertEqual(unmask(m.text, m.vault), original)
+        # Without the literal, the placeholder is the usual deterministic one.
+        self.assertEqual(mask(f"real {value}", vault=Vault(key=KEY)).text, f"real {ph}")
+
+    def test_keyed_zero_padded_digit_placeholder_in_input(self):
+        # An all-digit keyed id written with an extra leading zero resolves to
+        # the id without it, so that form must be reserved too.
+        for i in range(20000):
+            value = f"user{i}@example.com"
+            ph = Vault(key=KEY).placeholder_for("email", value)
+            ident = ph[len("[EMAIL_"):-1]
+            if ident.isdigit() and not ident.startswith("0"):
+                break
+        else:
+            self.skipTest("no all-digit keyed id found")
+        original = f"see [EMAIL_0{ident}] and {value}"
+        m = mask(original, vault=Vault(key=KEY))
+        self.assertNotEqual(m.findings[0].placeholder, ph)
+        self.assertEqual(unmask(m.text, m.vault), original)
+
     def test_merge_of_keyed_vaults_needs_no_remap(self):
         a = mask("jane@example.com", vault=Vault(key=KEY)).vault
         b = mask("bob@example.com jane@example.com", vault=Vault(key=KEY)).vault

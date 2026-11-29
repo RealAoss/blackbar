@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.1.1
+
+Fixes.
+
+- Terms: two terms that differ only by case folding (`Straße` and
+  `Strasse`, `ﬁle` and `file`) are both matched. 0.1.0 de-duplicated them
+  with `casefold()` and skipped the second one, so its spelling was left
+  unmasked. Terms are now also matched in decomposed (NFD) and as-given form.
+- Placeholder-looking text in the input is reserved in every form `unmask`
+  reads as the same placeholder: `[EMAIL_01]` in the input no longer lets
+  `[EMAIL_1]` be handed out (the round trip rewrote the literal text).
+- Identity keys use NFC instead of NFKC, so `x²` and `x2`, or `ﬁ` and `fi`,
+  no longer share a placeholder. Term keys use `str.lower` instead of
+  `casefold`; IBAN keys fold ASCII case only; phone, card and MAC keys drop
+  punctuation only, never letters. The README lists exactly which spellings
+  are merged.
+- Keyed mode respects reserved placeholders: if the input already contains
+  the keyed placeholder of a value, the value gets a longer HMAC prefix
+  instead of the same placeholder.
+- The blind set was re-run for this version after these fixes (made once it
+  had been seen); the numbers are unchanged.
+
 ## 0.1.0 - 2026-11-24
 
 First version.

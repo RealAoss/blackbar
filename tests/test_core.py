@@ -98,6 +98,34 @@ class Stability(unittest.TestCase):
                 self.assertEqual(len(m.vault), 2, m.text)
                 self.assertEqual(unmask(m.text, m.vault), f"{a} {b}")
 
+    def test_compatibility_variants_do_not_share(self):
+        # 0.1.1 regression: NFKC in the identity key merged x-superscript-2
+        # with x2 and the fi ligature with fi.
+        sup2, lig = chr(0xB2), chr(0xFB01)
+        for a, b in [
+            (f"https://example.com/x{sup2}", "https://example.com/x2"),
+            (f"https://example.com/{lig}le", "https://example.com/file"),
+        ]:
+            with self.subTest(a=ascii(a)):
+                m = mask(f"{a} and {b}")
+                self.assertEqual(m.text, "[URL_1] and [URL_2]")
+                self.assertTrue(m.exact)
+                self.assertEqual(unmask(m.text, m.vault), f"{a} and {b}")
+        m = mask(f"Acme{sup2} and Acme2, {lig}le and file", terms=[f"Acme{sup2}", "Acme2", f"{lig}le", "file"])
+        self.assertEqual(m.text, "[TERM_1] and [TERM_2], [TERM_3] and [TERM_4]")
+        self.assertTrue(m.exact)
+
+    def test_no_kind_merges_compatibility_variants(self):
+        from blackbar.detectors import KINDS
+        sup2, lig, wide1 = chr(0xB2), chr(0xFB01), chr(0xFF11)
+        pairs = [(f"x{sup2}", "x2"), (f"{lig}le", "file"), (f"20{wide1}", "201"),
+                 (f"a{lig}@example.com", "afi@example.com")]
+        for kind in KINDS:
+            for a, b in pairs:
+                with self.subTest(kind=kind, a=ascii(a)):
+                    v = Vault()
+                    self.assertNotEqual(v.placeholder_for(kind, a), v.placeholder_for(kind, b))
+
     def test_different_values_never_share(self):
         emails = [f"user{i}@example.com" for i in range(200)]
         m = mask(" ".join(emails))
@@ -187,6 +215,20 @@ class LiteralPlaceholdersInInput(unittest.TestCase):
             m.text, "The template says [EMAIL_1] and [phone 1]; real: [EMAIL_2], [PHONE_2]"
         )
         self.assertEqual(unmask(m.text, m.vault), original)
+
+    def test_zero_padded_and_tolerant_placeholders_in_input(self):
+        # 0.1.1 regression: "[EMAIL_01]" was reserved literally, but unmask
+        # resolves it to "[EMAIL_1]", which was still handed out.
+        ar = chr(0x660) + chr(0x661)                       # Arabic-Indic 0 1
+        wide = chr(0xFF3B) + "EMAIL" + chr(0xFF3F) + chr(0xFF10) + chr(0xFF11) + chr(0xFF3D)
+        literals = ["[EMAIL_01]", "[EMAIL_001]", "[email 01]", "[EMAIL-01]", "[EMAIL01]",
+                    f"[EMAIL_{ar}]", wide, "\\[EMAIL\\_01\\]", "[**EMAIL_01**]"]
+        for literal in literals:
+            with self.subTest(literal=ascii(literal)):
+                original = f"{literal} and a@example.com"
+                m = mask(original)
+                self.assertEqual(m.text, f"{literal} and [EMAIL_2]")
+                self.assertEqual(unmask(m.text, m.vault), original)
 
     def test_reservation_persists_in_the_vault(self):
         vault = Vault()

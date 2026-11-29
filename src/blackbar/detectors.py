@@ -15,6 +15,7 @@ import base64
 import bisect
 import binascii
 import ipaddress
+import itertools
 import json
 import re
 import unicodedata
@@ -833,8 +834,14 @@ def _has(s: str, lo: str, hi: str) -> bool:
     return any(lo <= c <= hi for c in s)
 
 
-def _term_pattern(term: str, arabic_clitics: bool, assimilated: bool = False) -> re.Pattern[str] | None:
-    words = strip_marks(unicodedata.normalize("NFC", term)).split()
+def _term_pattern(
+    term: str, arabic_clitics: bool, assimilated: bool = False, form: str | None = "NFC"
+) -> re.Pattern[str] | None:
+    if form != "NFC" and _has(term, "֐", "ۿ"):
+        # Arabic/Hebrew: a decomposed hamza or point would be removed by
+        # strip_marks and widen the match; those scripts use NFC only.
+        return None
+    words = strip_marks(unicodedata.normalize(form, term) if form else term).split()
     if not words:
         return None
     if assimilated:
@@ -862,18 +869,21 @@ def _term_pattern(term: str, arabic_clitics: bool, assimilated: bool = False) ->
 
 
 def _terms(text: str, terms: Iterable[str], arabic_clitics: bool) -> Iterator[Candidate]:
+    # De-duplicate on the compiled pattern itself, i.e. after exactly the
+    # normalisation used for matching.  A coarser key (such as casefold)
+    # would skip a term that the case-insensitive regex does not cover
+    # ("Strasse" after "Straße") and leave its spelling unmasked.
     seen: set[str] = set()
     for term in terms:
         if not isinstance(term, str):
             raise TypeError("terms must be strings")
-        key = " ".join(term.casefold().split())
-        if not key or key in seen:
-            continue
-        seen.add(key)
-        for assimilated in (False, True):
-            rx = _term_pattern(term, arabic_clitics, assimilated)
-            if rx is None:
+        # Composed (NFC), decomposed (NFD) and as-given spellings, so that
+        # the term is found whichever form the text and the caller use.
+        for assimilated, form in itertools.product((False, True), ("NFC", "NFD", None)):
+            rx = _term_pattern(term, arabic_clitics, assimilated, form)
+            if rx is None or rx.pattern in seen:
                 continue
+            seen.add(rx.pattern)
             for m in rx.finditer(text):
                 yield ("term", m.start(1), m.end(1), 1.0)
 

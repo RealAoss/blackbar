@@ -104,6 +104,22 @@ differently: email letter case, phone numbers with other spacing, dashes or
 Arabic-Indic digits, IBANs with or without spaces, card numbers with or
 without separators. Different values never share a placeholder.
 
+Exactly these spellings are merged, after Unicode NFC (canonical
+composition, so a precomposed `é` and `e` + combining accent are one
+spelling); compatibility forms are never folded, so `x²` and `x2`, or the
+`ﬁ` ligature and `fi`, stay different values:
+
+| kind | merged |
+|---|---|
+| `email`, `domain`, `uuid` | letter case (`str.lower`) |
+| `url` | letter case of the scheme and the host |
+| `phone` | spaces and punctuation, Arabic-Indic and Persian digits, a leading `00` read as `+` (more than ten digits) |
+| `iban` | spaces, ASCII letter case |
+| `card`, `mac` | spaces and punctuation (and letter case for `mac`) |
+| `ip` | the canonical form of the address (`2001:0DB8::0:1` = `2001:db8::1`) |
+| `term` | letter case (`str.lower`, so `Straße` and `STRASSE` stay different), Arabic and Hebrew diacritics and tatweel, runs of whitespace |
+| `secret`, `entropy`, `user` | nothing |
+
 ```python
 >>> two = mask("Call +1 202-555-0164 or +1 (202) 555 0164")
 >>> two.text
@@ -198,6 +214,13 @@ True
 18
 
 ```
+
+If the input already contains placeholder-looking text, `mask` leaves it
+alone in both modes and never hands that placeholder out, including every
+form `unmask` would read as it (`[EMAIL_01]` and `[email 1]` both count as
+`[EMAIL_1]`). In numbered mode the next free number is used; in keyed mode
+the value gets a longer prefix of its HMAC (12 hex digits or more), so in
+that run its placeholder differs from the one other runs give it.
 
 Each run still needs its own vault to restore its values. The key is never
 written to the vault file. Whoever has the key can test whether a placeholder
@@ -299,7 +322,7 @@ are not IBANs.
 `bench/dataset.py` holds 76 short texts with labelled spans: support tickets,
 logs, emails, chat messages and config snippets in English and Arabic (plus a
 little German, French and Persian), and hard negatives. `python bench/run.py`
-printed this for version 0.1.0 (Python 3.14, Windows):
+printed this for version 0.1.1, the same as for 0.1.0 (Python 3.14, Windows):
 
 <!-- dev-set-numbers -->
 ```text
@@ -344,7 +367,10 @@ How to read it, honestly:
 English and Arabic (tickets, chat, logs, config, invoices), 179 labelled
 values, and 62 texts with nothing to mask but plenty of look-alikes (dates,
 prices, order numbers, versions, hashes). Every value in it is fake. It was run
-once and the detectors were not changed afterwards.
+once and the detectors were not changed afterwards. For version 0.1.1 it was
+re-run after fixes made once the blind set had been seen (term matching,
+placeholder reservation, normalisation; none aimed at it); every number
+below stayed the same.
 
 | kind | labelled | precision | recall |
 |---|---|---|---|

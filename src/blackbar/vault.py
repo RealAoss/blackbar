@@ -47,6 +47,10 @@ class Vault:
     ``[EMAIL_3f9a1c0b7e]``.  Two runs with the same key give the same
     placeholder to the same value without sharing the vault.  The key is
     never stored in the vault file.
+
+    Reserved placeholders (text already in the input) are never handed out
+    in either mode: numbered mode skips to the next number, keyed mode uses
+    a longer digest prefix for that value.
     """
 
     def __init__(self, key: bytes | str | None = None) -> None:
@@ -89,12 +93,28 @@ class Vault:
         entry = self._entries.get(placeholder)
         return entry[1] if entry else None
 
+    @staticmethod
+    def candidates(label: str, ident: str) -> list[str]:
+        """Canonical placeholders that a parsed ``(label, id)`` may resolve to.
+
+        ``lookup`` tries them in this order: the id as written, then, for an
+        all-digit id, the id without leading zeros (``[EMAIL_01]`` ->
+        ``[EMAIL_1]``).  ``reserve_parsed`` reserves all of them.
+        """
+        out = [f"[{label}_{ident}]"]
+        if ident.isdigit():
+            stripped = f"[{label}_{ident.lstrip('0') or '0'}]"
+            if stripped != out[0]:
+                out.append(stripped)
+        return out
+
     def lookup(self, label: str, ident: str) -> str | None:
         """Original value for a parsed placeholder (label upper, id lower)."""
-        entry = self._entries.get(f"[{label}_{ident}]")
-        if entry is None and ident.isdigit():
-            entry = self._entries.get(f"[{label}_{ident.lstrip('0') or '0'}]")
-        return entry[1] if entry else None
+        for placeholder in self.candidates(label, ident):
+            entry = self._entries.get(placeholder)
+            if entry is not None:
+                return entry[1]
+        return None
 
     # -- allocation --------------------------------------------------------
 
@@ -117,9 +137,12 @@ class Vault:
             raise ValueError("this vault was created in keyed mode; load it with the key to add values")
         if self._key is not None:
             digest = hmac.new(self._key, f"{label}\x00{norm}".encode("utf-8"), hashlib.sha256).hexdigest()
+            # A placeholder already present in the input (reserved) is left
+            # alone, as in numbered mode: the value then gets a longer prefix
+            # of the digest, so this run's placeholder differs from other runs.
             for n in range(_KEYED_ID_LENGTH, len(digest) + 1, 2):
                 placeholder = f"[{label}_{digest[:n]}]"
-                if placeholder not in self._entries:
+                if placeholder not in self._entries and placeholder not in self._reserved:
                     return placeholder
             raise RuntimeError("could not allocate a keyed placeholder")
         n = self._counters.get(label, 0)
@@ -138,6 +161,11 @@ class Vault:
         """
         if placeholder not in self._entries:
             self._reserved.add(placeholder)
+
+    def reserve_parsed(self, label: str, ident: str) -> None:
+        """Reserve every placeholder that ``lookup(label, ident)`` could resolve to."""
+        for placeholder in self.candidates(label, ident):
+            self.reserve(placeholder)
 
     # -- merge -------------------------------------------------------------
 

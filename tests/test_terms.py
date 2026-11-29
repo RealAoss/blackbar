@@ -1,5 +1,6 @@
 """Caller-supplied terms.  All names are invented."""
 
+import random
 import unittest
 
 import support  # noqa: F401
@@ -120,6 +121,91 @@ class UnicodeTerms(unittest.TestCase):
             m.text, "Dear [TERM_1]، نشكر شركة [TERM_2] وموظفي [TERM_2]. Contact [EMAIL_1]."
         )
         self.assertEqual(unmask(m.text, m.vault), text)
+
+
+class TermsThatDifferOnlyByFolding(unittest.TestCase):
+    """0.1.1 regression: two terms that differ only by case folding were
+    de-duplicated with casefold() but matched with re.IGNORECASE, so the
+    spelling of the skipped term was never masked."""
+
+    # (plain, variant) pieces that casefold() or IGNORECASE treat alike, or
+    # nearly alike.  Built with chr() so the source stays ASCII.
+    PIECES = [
+        ("ss", chr(0xDF)),            # sharp s
+        ("SS", chr(0x1E9E)),          # capital sharp s
+        ("fi", chr(0xFB01)),          # fi ligature
+        ("ff", chr(0xFB00)),          # ff ligature
+        ("st", chr(0xFB06)),          # st ligature
+        ("s", chr(0x17F)),            # long s
+        ("k", chr(0x212A)),           # Kelvin sign
+        ("i", chr(0x131)),            # dotless i
+        (chr(0x3C3), chr(0x3C2)),     # sigma / final sigma
+        (chr(0x3C3), chr(0x3A3)),     # sigma / capital sigma
+        ("e", "E"),
+        ("a", "A"),
+    ]
+    LETTERS = "abdelmnortuy"
+
+    def _pair(self, rng):
+        while True:
+            a, b = [], []
+            for _ in range(rng.randint(2, 5)):
+                if rng.random() < 0.5:
+                    plain, variant = rng.choice(self.PIECES)
+                    a.append(rng.choice((plain, variant)))
+                    b.append(rng.choice((plain, variant)))
+                else:
+                    c = rng.choice(self.LETTERS)
+                    a.append(c)
+                    b.append(c.upper() if rng.random() < 0.3 else c)
+            a, b = "".join(a), "".join(b)
+            if a != b:
+                return a, b
+
+    def test_reported_case(self):
+        sharp = "Stra" + chr(0xDF) + "e"
+        for terms in ([sharp, "Strasse"], ["Strasse", sharp]):
+            with self.subTest(terms=terms):
+                m = mask("Strasse", terms=terms)
+                self.assertEqual(m.text, "[TERM_1]")
+                self.assertEqual(unmask(m.text, m.vault), "Strasse")
+        m = mask(sharp + " and Strasse", terms=[sharp, "Strasse"])
+        self.assertEqual(m.text, "[TERM_1] and [TERM_2]")
+        self.assertEqual(unmask(m.text, m.vault), sharp + " and Strasse")
+
+    def test_property_every_occurrence_of_every_term_is_masked(self):
+        rng = random.Random(20261129)
+        for case in range(300):
+            a, b = self._pair(rng)
+            tokens = [rng.choice((a, b, "1", "22", "x9")) for _ in range(rng.randint(3, 9))]
+            tokens += [a, b]
+            rng.shuffle(tokens)
+            seps = [rng.choice((" ", ", ", "; ", " (")) for _ in tokens]
+            text, spans = "", []
+            for tok, sep in zip(tokens, seps):
+                if tok in (a, b):
+                    spans.append((len(text), len(text) + len(tok)))
+                text += tok + sep
+            terms = [a, b] if rng.random() < 0.5 else [b, a]
+            with self.subTest(case=case, a=a, b=b):
+                m = mask(text, kinds=[], terms=terms)
+                for s, e in spans:
+                    self.assertTrue(
+                        any(f.kind == "term" and f.start <= s and e <= f.end for f in m.findings),
+                        f"{text[s:e]!r} at {s} not masked in {m.text!r}",
+                    )
+                if m.exact:
+                    self.assertEqual(unmask(m.text, m.vault), text)
+
+    def test_decomposed_spelling_is_matched(self):
+        composed = "Caf" + chr(0xE9)
+        decomposed = "Cafe" + chr(0x301)
+        for term in (composed, decomposed):
+            with self.subTest(term=ascii(term)):
+                m = mask(f"{composed} and {decomposed}", terms=[term])
+                self.assertEqual(m.text, "[TERM_1] and [TERM_1]")
+                # NFC merges the two spellings: documented, and not exact.
+                self.assertFalse(m.exact)
 
 
 if __name__ == "__main__":

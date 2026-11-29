@@ -120,11 +120,13 @@ def mask(
     findings = detect(text, kinds, terms, min_confidence=min_confidence, arabic_clitics=arabic_clitics)
 
     # Placeholder-looking text already present in the input must never be
-    # handed out for a new value, or restoring would rewrite it.
+    # handed out for a new value, or restoring would rewrite it.  Reserve
+    # every canonical form ``unmask`` could resolve it to (``[EMAIL_01]``
+    # resolves to ``[EMAIL_1]``), in numbered and in keyed mode.
     for m in _BRACKETED.finditer(text):
         parsed = _parse_placeholder(m.group(2))
         if parsed is not None:
-            vault.reserve(f"[{parsed[0]}_{parsed[1]}]")
+            vault.reserve_parsed(*parsed)
 
     pieces: list[str] = []
     done: list[Finding] = []
