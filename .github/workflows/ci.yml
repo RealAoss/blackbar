@@ -24,3 +24,11 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Dev-set numbers
         run: python bench/run.py
+      - name: Install and run from outside the source tree
+        shell: bash
+        run: |
+          python -m pip install .
+          cd "$RUNNER_TEMP"
+          python -c "import blackbar; assert 'site-packages' in blackbar.__file__, blackbar.__file__; print(blackbar.__version__)"
+          blackbar --help > /dev/null
+          blackbar --version

@@ -335,9 +335,8 @@ How to read it, honestly:
   taken for a phone number, one four-part version taken for an IP address.
 - "round trip" is exact restoration of each text. It is 76/76 here because no
   text writes the same value in two spellings.
-- If `bench/blind.py` exists (same format; not part of this repository),
-  `bench/run.py` evaluates it too and prints a second table. No blind result
-  is reported here because none had been run when this was written.
+- `bench/run.py` also evaluates `bench/blind.py` and prints a second table;
+  that result is below.
 
 ### Blind set
 
