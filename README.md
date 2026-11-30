@@ -66,11 +66,12 @@ you about it:
 ## Install
 
 ```sh
-pip install git+https://github.com/RealAoss/blackbar
+pip install blackbar-redact
 ```
 
-blackbar is not published on a package index; the line above installs it from
-the repository. It has no dependencies. You can also copy `src/blackbar` into
+The package is called `blackbar-redact` on PyPI because the name `blackbar` is
+taken by an unrelated project; the import name and the command are `blackbar`.
+It has no dependencies. The latest development version: `pip install git+https://github.com/RealAoss/blackbar`. You can also copy `src/blackbar` into
 a project.
 
 ## Python API

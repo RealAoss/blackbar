@@ -97,8 +97,8 @@ class ReadmeExamples(unittest.TestCase):
 
     def test_facts_stated_in_the_readme(self):
         text = self.readme
-        self.assertIn("pip install git+https://github.com/RealAoss/blackbar", text)
-        self.assertIn("not published on a package index", text)
+        self.assertIn("pip install blackbar-redact", text)
+        self.assertIn("taken by an unrelated project", text)
         self.assertIn("does not detect names of people", text)
         self.assertIn("## What it does not do", text)
         self.assertIn(f"{len(IBAN_LENGTHS)} codes", text)
