@@ -1,5 +1,7 @@
 # blackbar
 
+[![PyPI](https://img.shields.io/pypi/v/blackbar-redact)](https://pypi.org/project/blackbar-redact/) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://pypi.org/project/blackbar-redact/) [![CI](https://github.com/RealAoss/blackbar/actions/workflows/ci.yml/badge.svg)](https://github.com/RealAoss/blackbar/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 Reversible redaction of sensitive values in text.
 
 Mask email addresses, phone numbers, keys and other values before you paste a
