@@ -1,6 +1,6 @@
 # blackbar
 
-[![PyPI](https://img.shields.io/pypi/v/blackbar-redact)](https://pypi.org/project/blackbar-redact/) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://pypi.org/project/blackbar-redact/) [![CI](https://github.com/RealAoss/blackbar/actions/workflows/ci.yml/badge.svg)](https://github.com/RealAoss/blackbar/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/blackbar-redact)](https://pypi.org/project/blackbar-redact/) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://pypi.org/project/blackbar-redact/) [![CI](https://github.com/RealAoss/blackbar/actions/workflows/ci.yml/badge.svg)](https://github.com/RealAoss/blackbar/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Try it in your browser](https://img.shields.io/badge/try_it-in_your_browser-0f766e)](https://realaoss.github.io/blackbar/demo/)
 
 Reversible redaction of sensitive values in text.
 

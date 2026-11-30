@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>blackbar - mask personal data before pasting into an AI chat</title>
+<meta name="description" content="Mask emails, phone numbers, cards, IBANs and secrets before you paste text into an AI assistant, then put the real values back into the answer. Runs entirely in your browser.">
+<style>
+  :root { --bg:#f5f5f2; --card:#fff; --ink:#1b1d21; --muted:#676c75; --line:#e1e1dc; --accent:#1f2937;
+          --ph:#fde68a; --ph-ink:#5b4300; --good:#0f766e; --warn:#b45309; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111317; --card:#1a1d23; --ink:#e7e9ee; --muted:#9aa1ad; --line:#2b2f38; --accent:#e5e7eb;
+            --ph:#4a3b0b; --ph-ink:#fde68a; --good:#3fc1b4; --warn:#f0b35a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font: 16px/1.5 system-ui, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 40px 16px 64px; }
+  h1 { font-size: 30px; margin: 0 0 4px; letter-spacing: -.01em; }
+  h1 span { background: var(--ink); color: var(--bg); padding: 0 6px; border-radius: 3px; }
+  .sub { color: var(--muted); margin: 0 0 8px; }
+  .warn { color: var(--warn); font-size: 14px; margin: 0 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+  .card h2 { font-size: 17px; margin: 0 0 12px; }
+  .card h2 b { display:inline-block; width: 24px; height: 24px; line-height: 24px; text-align:center; border-radius: 50%;
+               background: var(--ink); color: var(--bg); font-size: 13px; margin-right: 6px; }
+  label { display:block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  textarea, input { width:100%; font: inherit; font-size: 15px; padding: 10px 12px; color: var(--ink);
+             background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+  textarea { resize: vertical; min-height: 130px; font-family: ui-monospace, Consolas, "Noto Sans Arabic", monospace; }
+  textarea:focus, input:focus { outline: 2px solid var(--muted); outline-offset: 1px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin: 10px 0 0; }
+  .chips button { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 999px; cursor: pointer;
+                  background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .chips button:hover { border-color: var(--ink); }
+  .out { white-space: pre-wrap; word-break: break-word; padding: 12px 14px; border-radius: 10px; background: var(--bg);
+         border: 1px solid var(--line); min-height: 60px; font-family: ui-monospace, Consolas, "Noto Sans Arabic", monospace; font-size: 15px; }
+  .ph { background: var(--ph); color: var(--ph-ink); border-radius: 4px; padding: 0 3px; }
+  .row { display:flex; align-items:center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .tag { font-size: 13px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); }
+  .btn { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; cursor: pointer;
+         background: var(--ink); color: var(--bg); border: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 8px; }
+  td { border-top: 1px solid var(--line); padding: 5px 6px; vertical-align: top; word-break: break-all; }
+  td:first-child { white-space: nowrap; width: 1%; }
+  .muted { color: var(--muted); }
+  details summary { cursor: pointer; color: var(--muted); font-size: 14px; margin-top: 12px; }
+  footer { margin-top: 24px; color: var(--muted); font-size: 14px; }
+  a { color: inherit; }
+  code { font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1><span>black</span>bar</h1>
+  <p class="sub">Mask personal data before you paste text into an AI chat, then put the real values back into the answer.
+     &nbsp;&middot;&nbsp; <span dir="rtl" lang="ar">أخفِ البيانات الشخصية قبل ما تلصق النص بمحادثة ذكاء اصطناعي، ورجّعها بالجواب.</span></p>
+  <p class="warn">blackbar does not find names of people on its own: type them in the "Also mask" box. Always read the masked text before you send it.</p>
+
+  <div class="card">
+    <h2><b>1</b>Your text</h2>
+    <textarea id="src" dir="auto" spellcheck="false"></textarea>
+    <div class="chips" id="chips"></div>
+    <label for="terms">Also mask (names, companies, projects), separated by commas</label>
+    <input id="terms" dir="auto" autocomplete="off" spellcheck="false">
+  </div>
+
+  <div class="card">
+    <h2><b>2</b>Paste this into the AI chat</h2>
+    <div id="masked" class="out"><span class="muted">Loading Python in your browser (first visit takes a few seconds)&hellip;</span></div>
+    <div class="row" id="stats"></div>
+    <details><summary>What is in the vault (kept only in this page)</summary><table id="vault"></table></details>
+  </div>
+
+  <div class="card">
+    <h2><b>3</b>Paste the AI's answer here to put the real values back</h2>
+    <textarea id="answer" dir="auto" spellcheck="false" style="min-height:90px"></textarea>
+    <label>Restored answer</label>
+    <div id="restored" class="out"></div>
+    <div class="row" id="rstats"></div>
+  </div>
+
+  <footer>
+    Everything runs locally in this page: the real <a href="https://github.com/RealAoss/blackbar">blackbar</a> Python library, compiled to WebAssembly with Pyodide.
+    Nothing you type leaves your browser, and the vault is gone when you close the tab.
+    Detects emails, URLs, IP and MAC addresses, phone numbers, payment cards (Luhn-checked), IBANs (mod-97), secrets and user names in home paths.
+    &nbsp;<code>pip install blackbar-redact</code>
+  </footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+const EXAMPLES = {
+  "Support ticket": {
+    text: "Customer Maria Example (maria@example.com, +1 202 555 0164) cannot log in.\nShe connects from 198.51.100.23 and her temporary password: Tmp-Example-553\nLogs are in C:\\Users\\mexample\\AppData\\Local\\acme\\app.log",
+    terms: "Maria Example, acme",
+    answer: "Tell **[TERM_1]** to reset the password. [email_1]'s account and [PHONE 1] look fine; the log under [USER_1] shows repeated failures from [IP_1]."
+  },
+  "Payment": {
+    text: "Refund order 5531 to card 4111 1111 1111 1111 (exp 09/29).\nIf that fails, transfer to IBAN GB82 WEST 1234 5698 7654 32 and email the receipt to billing@example.org.",
+    terms: "",
+    answer: "I refunded to [CARD_1]. If it bounces, use [IBAN_1] and send the receipt to [EMAIL_1]."
+  },
+  "\u0639\u0631\u0628\u064a": {
+    text: "\u0627\u0644\u0639\u0645\u064a\u0644 \u0623\u062d\u0645\u062f \u0627\u0644\u0645\u062b\u0627\u0644 \u0631\u0642\u0645\u0647 \u0660\u0665\u0660 \u0661\u0662\u0663 \u0664\u0665\u0666\u0667 \u0648\u0628\u0631\u064a\u062f\u0647 ahmad@example.com\n\u0627\u0644\u062e\u0627\u062f\u0645 \u0639\u0644\u0649 203.0.113.7",
+    terms: "\u0623\u062d\u0645\u062f \u0627\u0644\u0645\u062b\u0627\u0644",
+    answer: "\u062a\u0648\u0627\u0635\u0644 \u0645\u0639 [TERM_1] \u0639\u0644\u0649 [PHONE_1] \u0623\u0648 [EMAIL_1]\u060c \u0648\u0627\u0641\u062d\u0635 \u0627\u0644\u062e\u0627\u062f\u0645 [IP_1]."
+  }
+};
+const FILES = ["__init__", "checks", "core", "detectors", "normalize", "vault"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const hl = s => esc(s).replace(/\[[A-Za-z]+[ _]?\d+\]/g, m => `<span class="ph">${m}</span>`);
+let doMask = null, doUnmask = null, lastMasked = "";
+
+Object.entries(EXAMPLES).forEach(([label, ex], i) => {
+  const b = document.createElement("button");
+  b.textContent = label;
+  b.onclick = () => load(ex);
+  $("chips").appendChild(b);
+});
+function load(ex) { $("src").value = ex.text; $("terms").value = ex.terms; $("answer").value = ex.answer; render(); }
+load(EXAMPLES["Support ticket"]);
+
+function render() {
+  if (!doMask) return;
+  const r = JSON.parse(doMask($("src").value, $("terms").value));
+  if (r.error) { $("masked").textContent = r.error; return; }
+  lastMasked = r.text;
+  $("masked").innerHTML = r.text ? hl(r.text) : `<span class="muted">Type or paste some text.</span>`;
+  const kinds = Object.entries(r.counts).map(([k, n]) => `<span class="tag">${esc(k)} &times; ${n}</span>`).join(" ");
+  $("stats").innerHTML = (kinds || `<span class="muted">Nothing found to mask.</span>`) +
+    ` <button class="btn" id="copy">Copy masked text</button>`;
+  $("copy").onclick = () => navigator.clipboard.writeText(lastMasked).then(() => { $("copy").textContent = "Copied"; });
+  $("vault").innerHTML = r.vault.map(([p, v]) => `<tr><td><span class="ph">${esc(p)}</span></td><td dir="auto">${esc(v)}</td></tr>`).join("")
+    || `<tr><td class="muted">empty</td></tr>`;
+  renderAnswer();
+}
+function renderAnswer() {
+  if (!doUnmask) return;
+  const r = JSON.parse(doUnmask($("answer").value));
+  $("restored").textContent = r.text;
+  $("rstats").innerHTML = `<span class="tag">${r.restored} value${r.restored === 1 ? "" : "s"} restored</span>` +
+    (r.unknown.length ? ` <span class="tag" style="color:var(--warn)">not in the vault, left as is: ${esc(r.unknown.join(", "))}</span>` : "");
+}
+
+(async () => {
+  try {
+    const py = await loadPyodide();
+    py.FS.mkdirTree("/lib/blackbar");
+    await Promise.all(FILES.map(async f => {
+      const res = await fetch(`../src/blackbar/${f}.py`);
+      if (!res.ok) throw new Error(`cannot load ${f}.py (${res.status})`);
+      py.FS.writeFile(`/lib/blackbar/${f}.py`, await res.text());
+    }));
+    py.runPython(`
+import sys, json
+sys.path.insert(0, "/lib")
+import blackbar
+_state = {"vault": blackbar.Vault()}
+def _mask(text, terms):
+    try:
+        names = [t.strip() for t in terms.split(",") if t.strip()]
+        m = blackbar.mask(text, terms=names)
+        _state["vault"] = m.vault
+        return json.dumps({"text": m.text, "counts": m.counts,
+                           "vault": [[p, v] for p, _k, v in m.vault.items()]}, ensure_ascii=False)
+    except Exception as e:
+        return json.dumps({"error": f"{type(e).__name__}: {e}"})
+def _unmask(text):
+    r = blackbar.unmask_report(text, _state["vault"])
+    return json.dumps({"text": r.text, "restored": r.restored, "unknown": list(r.unknown)}, ensure_ascii=False)
+`);
+    doMask = py.globals.get("_mask");
+    doUnmask = py.globals.get("_unmask");
+    $("src").oninput = render; $("terms").oninput = render; $("answer").oninput = renderAnswer;
+    render();
+  } catch (e) {
+    $("masked").innerHTML = `<span class="muted">Could not start the demo: ${esc(String(e))}. Serve the repository root over HTTP (e.g. <code>python -m http.server</code>) and open <code>/demo/</code>.</span>`;
+  }
+})();
+</script>
+</body>
+</html>
