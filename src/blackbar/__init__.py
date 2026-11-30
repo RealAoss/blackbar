@@ -15,7 +15,7 @@ from .core import Masked, Unmasked, mask, redact, scan, unmask, unmask_report
 from .detectors import ALIASES, DEFAULT_KINDS, KINDS, Finding, KindInfo, resolve_kinds
 from .vault import Vault
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 
 __all__ = [
     "ALIASES",

@@ -278,7 +278,7 @@ class RealProcess(CliTestCase):
         self.assertIn(b"s***@e***.com", p.stdout)
         self.assertNotIn(b"sara@", p.stdout + p.stderr)
         p = self.run_module(["--version"], b"")
-        self.assertIn(b"blackbar 0.1.2", p.stdout)
+        self.assertIn(b"blackbar 0.1.3", p.stdout)
 
 
 if __name__ == "__main__":
